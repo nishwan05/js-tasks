@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Text Operations CRUD</title>
+  <style>
+    body {
+      font-family: Arial;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    th,
+    td {
+      border: 1px solid black;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      cursor: pointer;
+      background: #f2f2f2;
+    }
+    input.error {
+      border: 2px solid red;
+      background: #ffe6e6;
+    }
+    th span.sort-icon {
+      margin-left: 5px;
+      font-size: 12px;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <h1>Text Operations</h1>
+  <input type="text" id="input" placeholder="Enter sentence">
+  <button onclick="handleButtonClick()" id="button">Submit</button>
+  <button onclick="clearAll()">Clear All</button>
+  <br><br>
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortTable('id')">ID</th>
+        <th onclick="sortTable('original')">Original Text</th>
+        <th onclick="sortTable('lower')">Lowercase</th>
+        <th onclick="sortTable('nopunc')">No Punctuation</th>
+        <th onclick="sortTable('wordCount')">Word Count</th>
+        <th onclick="sortTable('longest')">Longest Word</th>
+        <th onclick="sortTable('average')">Average Length</th>
+        <th onclick="sortTable('createdAt')">Created At <span class="sort-icon" id="icon-createdAt">⇅</span></th>
+        <th onclick="sortTable('updatedAt')">Updated At <span class="sort-icon" id="icon-updatedAt">⇅</span></th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="userTable"></tbody>
+  </table>
+  <script>
+    let items = [];
+    let editId = -1;
+    let sortDirection = {};
+    const savedItems = localStorage.getItem("items");
+    if (savedItems) {
+      items = JSON.parse(savedItems);
+      showItems();
+    }
+    function handleButtonClick() {
+      const inputBox = document.getElementById("input");
+      const input = inputBox.value.trim();
+      if (input === "") {
+        inputBox.classList.add("error");
+        return;
+      } else {
+        inputBox.classList.remove("error");
+      }
+      let original = input;
+
+      // lowercase
+      const lower = original.toLowerCase();
+
+      // remove punctuation
+      const noPunc = lower.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "");
+
+      // split words
+      const words = noPunc.split(" ");
+
+      // word count
+      const wordCount = words.length;
+
+      // longest word
+      let longest = "";
+
+      for (let word of words) {
+        if (word.length > longest.length) {
+          longest = word;
+        }
+      }
+
+      // average word length
+      let total = 0;
+      for (let word of words) {
+        total += word.length;
+      }
+      let average = (total / words.length).toFixed(2);
+      if (editId === -1) {
+        const id = items.length + 1;
+        items.push({
+          id: id,
+          original: original,
+          lower: lower,
+          nopunc: noPunc,
+          wordCount: wordCount,
+          longest: longest,
+          average: average,
+          createdAt: new Date().toDateString(),
+          isDeleted: false,
+          updatedAt: null
+        });
+
+      }
+      else {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].id === editId) {
+            items[i].original = original;
+            items[i].lower = lower;
+            items[i].nopunc = noPunc;
+            items[i].wordCount = wordCount;
+            items[i].longest = longest;
+            items[i].average = average;
+            items[i].updatedAt = new Date().toDateString();
+          }
+        }
+        editId = -1;
+        document.getElementById("button").innerText = "Submit";
+      }
+      document.getElementById("input").value = "";
+      saveItems();
+    }
+    function showItems() {
+      let table = document.getElementById("userTable");
+      table.innerHTML = "";
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].isDeleted) continue;
+        table.innerHTML += `
+<tr>
+<td>${items[i].id}</td>
+<td>${items[i].original}</td>
+<td>${items[i].lower}</td>
+<td>${items[i].nopunc}</td>
+<td>${items[i].wordCount}</td>
+<td>${items[i].longest}</td>
+<td>${items[i].average}</td>
+<td>${items[i].createdAt}</td>
+<td>${items[i].updatedAt ?? "-"}</td>
+<td>
+<button onclick="updateUser(${items[i].id})">Edit</button>
+<button onclick="deleteUser(${items[i].id})">Delete</button>
+</td>
+</tr>
+`;
+      }
+    }
+    function updateUser(id) {
+      const user = items.find(user => user.id === id);
+      document.getElementById("input").value = user.original;
+      document.getElementById("button").innerText = "Update";
+      editId = id;
+    }
+    function deleteUser(id) {
+      const item = items.find(item => item.id === id);
+      if (item) {
+        item.isDeleted = true;
+      }
+      saveItems();
+    }
+    function clearAll() {
+      localStorage.removeItem("items");
+      items = [];
+      showItems();
+    }
+    function saveItems() {
+      localStorage.setItem("items", JSON.stringify(items));
+      sessionStorage.setItem("items", JSON.stringify(items));
+      showItems();
+    }
+    function sortTable(key) {
+      if (!sortDirection[key]) {
+        sortDirection[key] = "asc";
+      }
+      if (sortDirection[key] === "asc") {
+        items.sort((a, b) => {
+          if (a[key] === null) return 1;
+          if (b[key] === null) return -1;
+          return a[key] > b[key] ? 1 : -1;
+        });
+        sortDirection[key] = "desc";
+      }
+      else {
+        items.sort((a, b) => {
+          if (a[key] === null) return 1;
+          if (b[key] === null) return -1;
+          return a[key] < b[key] ? 1 : -1;
+        });
+        sortDirection[key] = "asc";
+      }
+      document.querySelectorAll(".sort-icon").forEach(icon => icon.innerText = "⇅");
+      const icon = document.getElementById("icon-" + key);
+      if (icon) {
+        icon.innerText = sortDirection[key] === "asc" ? "↓" : "↑";
+      }
+      showItems();
+    }
+    // sessionStorage.clear();
+  </script>
+</body>
+</html>
