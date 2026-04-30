@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Form Preview</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-8 font-sans">
+    <form id="form">
+        <h2>Live Preview</h2>
+        <div id="preview"></div>
+        <script>
+            const preview = document.getElementById("preview");
+            let elements = [];
+            let values = {};
+            const params = new URLSearchParams(window.location.search);
+            const id = params.get("id");
+            let formData;
+            if (id) {
+                let forms = JSON.parse(localStorage.getItem("forms")) || [];
+                formData = forms.find(f => f.id == id);
+            } else {
+                formData = JSON.parse(localStorage.getItem("previewData"));
+            }
+
+            if (!formData) {
+                preview.innerHTML = "<p>No form found</p>";
+            } else {
+                document.querySelector("h2").innerText = formData.name;
+                elements = formData.elements || [];
+                values = formData.values || {};
+
+                const saved = JSON.parse(localStorage.getItem("savedValues"));
+                if (saved) {
+                    values = saved;
+                }
+
+                function render() {
+                    preview.innerHTML = "";
+
+                    elements.forEach(el => {
+                        if (el.hideOnly) return;
+
+                        const labelStyle = `font-size:${el.style.size};font-family:${el.style.family};color:${el.style.labelColor}`;
+                        const inputStyle = `font-size:${el.style.size};font-family:${el.style.family};color:${el.style.inputColor};padding:${el.style.padding || "8px"}`;
+
+                        let html = `<div class="formItem mb-5 p-4 bg-white border rounded-lg shadow" data-id="${el.id}">
+                    <label style="${labelStyle}">
+                    ${el.title} ${el.required ? '<span style="color:red">*</span>' : ""}
+                    </label><br>`;
+
+                        const val = values[el.id] || "";
+
+                        if (el.type === "input" && ["text", "email", "number"].includes(el.inputType)) {
+                            html += `<input type="${el.inputType}"
+                        ${el.required ? "required" : ""}
+                        ${el.minLength ? `minlength="${el.minLength}"` : ""}
+                        ${el.maxLength ? `maxlength="${el.maxLength}"` : ""}
+                        data-id="${el.id}"
+                        value="${val}" 
+                        placeholder="${el.placeholder}" 
+                        class="w-full p-2 border rounded mt-2"
+                        ${el.readOnly === true ? "disabled" : ""}><br>`;
+                        }
+
+                        else if (el.type === "input" && el.inputType === "textarea") {
+                            html += `<textarea data-id="${el.id}"
+                    ${el.required ? "required" : ""}
+                    ${el.minLength ? `minlength="${el.minLength}"` : ""}
+                    ${el.maxLength ? `maxlength="${el.maxLength}"` : ""}
+                        class="w-full p-2 border rounded mt-2"
+                        ${el.readOnly === true ? "disabled" : ""}>${val}</textarea>`;
+                        }
+
+                        else if (el.type === "select") {
+                            html += `<select data-id="${el.id}" class="w-full p-2 border rounded mt-2" ${el.readOnly ? "disabled" : ""}>`;
+                            html += `<option value="">--select--</option>`;
+                            el.options.forEach(o => {
+                                html += `<option ${val === o ? "selected" : ""}>${o}</option>`;
+                            });
+                            html += `</select>`;
+                        }
+
+                        else if (el.type === "radio") {
+                            el.options.forEach(o => {
+                                html += `<label>
+                            <input type="radio" name="${el.id}" value="${o}"
+                            ${val === o ? "checked" : ""} 
+                            ${el.readOnly ? "disabled" : ""}> ${o}</label><br>`;
+                            });
+                        }
+
+                        else if (el.type === "checkbox") {
+                            const vals = Array.isArray(val) ? val : [];
+                            el.options.forEach(o => {
+                                html += `<input type="checkbox" 
+                        ${vals.includes(o) ? "checked" : ""} 
+                        ${el.readOnly ? "disabled" : ""}> ${o}<br>`;
+                            });
+                        }
+
+                        html += `</div>`;
+                        preview.innerHTML += html;
+                    });
+
+                    preview.innerHTML += `<button type="submit" class="mt-4 px-5 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">Submit</button>`;
+                }
+
+                render();
+                attachInputListeners();
+            }
+
+            document.getElementById("form").addEventListener("submit", function (e) {
+                e.preventDefault();
+                if (!this.checkValidity()) {
+                    this.reportValidity();
+                    return;
+                }
+                submitForm();
+            });
+
+            function attachInputListeners() {
+                const inputs = preview.querySelectorAll("input, textarea, select");
+
+                inputs.forEach(input => {
+                    input.addEventListener("change", (e) => {
+                        const elId = e.target.closest(".formItem").getAttribute("data-id");
+
+                        if (!elId) return;
+
+                        if (e.target.type === "checkbox") {
+                            let checked = [...e.target.closest(".formItem").querySelectorAll(`input[type="checkbox"]`)]
+                                .filter(i => i.checked)
+                                .map(i => i.nextSibling.textContent.trim());
+
+                            values[elId] = checked;
+                        } else if (e.target.type === "radio") {
+                            values[elId] = e.target.value;
+                        } else {
+                            values[elId] = e.target.value;
+                        }
+
+                        localStorage.setItem("savedValues", JSON.stringify(values));
+                    });
+                });
+            }
+
+            function submitForm() {
+                let valid = true;
+
+                elements.forEach(el => {
+                    if (!el.required) return;
+
+                    const val = values[el.id];
+
+                    const isEmpty =
+                        !val ||
+                        (Array.isArray(val) && val.length === 0) ||
+                        val === "";
+
+                    if (isEmpty) {
+                        alert(el.title + " is required");
+                        valid = false;
+                    }
+
+                    if (el.type === "input") {
+                        const val = values[el.id] || "";
+
+                        if (el.minLength !== "" && val.length < el.minLength) {
+                            alert(el.title + " must be at least " + el.minLength + " characters");
+                            valid = false;
+                        }
+
+                        if (el.maxLength !== "" && val.length > el.maxLength) {
+                            alert(el.title + " must be less than " + el.maxLength + " characters");
+                            valid = false;
+                        }
+                    }
+                });
+
+                if (!valid) return;
+
+                const params = new URLSearchParams(window.location.search);
+                const id = params.get("id");
+
+                let name = "";
+
+                if (id) {
+                    let forms = JSON.parse(localStorage.getItem("forms")) || [];
+                    const form = forms.find(f => f.id == id);
+                    if (form) name = form.name;
+                } else {
+                    const data = JSON.parse(localStorage.getItem("previewData")) || {};
+                    name = data.name;
+                }
+
+                let submitted = JSON.parse(localStorage.getItem("submittedForms")) || [];
+
+                const formattedResponses = elements.map(el => {
+                    const val = values[el.id];
+
+                    return {
+                        label: el.title,
+                        type: el.type === "input" ? el.inputType : el.type,
+                        value: val || (el.type === "checkbox" ? [] : "")
+                    };
+                });
+
+                submitted.push({
+                    id: Date.now(),
+                    name,
+                    responses: formattedResponses
+                });
+
+                localStorage.setItem("submittedForms", JSON.stringify(submitted));
+                window.location.replace("homePage.html");
+            }
+        </script>
+    </form>
+</body>
+
+</html>
