@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Quotes</title>
+    <style>
+        table {
+            width: 100%;
+        }
+        th,
+        td {
+            border: 1px solid black;
+            padding: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>Quotes</h1>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Quote</th>
+                <th>Author</th>
+            </tr>
+        </thead>
+        <tbody id="body"></tbody>
+    </table>
+    <button onclick="display()">Click</button>
+    <script>
+        function display() {
+            fetch("https://dummyjson.com/quotes")
+                .then(response => response.json())
+                .then(data => {
+                    let tbody = document.getElementById("body");
+                    data.quotes.forEach(q => {
+                        let row = document.createElement("tr");
+                        row.innerHTML = `
+        <td>${q.id}</td>
+        <td>${q.quote}</td>
+        <td>${q.author}</td>
+        `;
+                        tbody.appendChild(row);
+                    });
+                })
+                .catch(error => {
+                    console.log(error);
+                });
+        }
+    </script>
+</body>
+
+</html>
